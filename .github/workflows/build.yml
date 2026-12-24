@@ -26,7 +26,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4.0.4
 
-      - name: Install Android SDK 36
+      - name: Install Android SDK
         run: |
           sdkmanager --install \
             "platform-tools" \
@@ -42,26 +42,44 @@ jobs:
         run: |
           unzip -q VideoTool-Professional-UI.zip -d extracted
 
-      - name: Find project directory
+      - name: Find Android project
         run: |
           PROJECT_DIR=$(find extracted -name settings.gradle.kts -print -quit | xargs dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Android project not found!"
+            echo "ERROR: Android project not found!"
+            find extracted -maxdepth 4 -type f
             exit 1
           fi
 
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-          echo "Project: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Check project files
+        run: |
+          echo "Checking project structure..."
+          ls -la "$PROJECT_DIR"
+          java -version
+          gradle --version
 
       - name: Build Debug APK
         run: |
-          gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
+          gradle -p "$PROJECT_DIR" assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --info
+
+      - name: Find APK
+        if: success()
+        run: |
+          find "$PROJECT_DIR" -type f -name "*.apk"
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: VideoTool-Professional-APK
-          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
